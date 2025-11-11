@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Delegacia 5.0 - Predição de Crimes PE{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <!-- Header -->
+    <div class="text-center mb-4">
+        <h1 class="display-4 fw-bold text-primary">
+            <i class="bi bi-graph-up-arrow"></i>
+            Delegacia 5.0
+        </h1>
+        <p class="lead text-muted">Sistema Inteligente de Predição de Crimes em Pernambuco</p>
+    </div>
+
+    <!-- Formulário de Filtros -->
+    <div class="card shadow-lg mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-funnel"></i> Filtros de Predição
+            </h5>
+        </div>
+        <div class="card-body">
+            <form id="predictionForm">
+                <div class="row g-3">
+                    <!-- Cidade (Obrigatório) -->
+                    <div class="col-md-6">
+                        <label for="cidade" class="form-label fw-bold">
+                            Cidade <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="cidade" name="cidade" required>
+                            <option value="">Selecione uma cidade...</option>
+                            {% for cidade in cidades %}
+                            <option value="{{ cidade }}">{{ cidade }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Bairro (Opcional) -->
+                    <div class="col-md-6">
+                        <label for="bairro" class="form-label fw-bold">Bairro</label>
+                        <select class="form-select" id="bairro" name="bairro" disabled>
+                            <option value="">Primeiro selecione uma cidade...</option>
+                        </select>
+                        <small class="text-muted">Opcional - deixe vazio para toda a cidade</small>
+                    </div>
+
+                    <!-- Tipo de Crime (Opcional - Multi-seleção) -->
+                    <div class="col-md-12">
+                        <label for="crimes" class="form-label fw-bold">Tipos de Crime</label>
+                        <select class="form-select" id="crimes" name="crimes" multiple size="5">
+                            {% for crime in tipos_crime %}
+                            <option value="{{ crime }}">{{ crime }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">
+                            Opcional - Segure Ctrl/Cmd para selecionar múltiplos. 
+                            Deixe vazio para analisar todos os crimes.
+                        </small>
+                    </div>
+
+                    <!-- Data (Opcional) -->
+                    <div class="col-md-6">
+                        <label for="data" class="form-label fw-bold">Data</label>
+                        <input type="date" class="form-control" id="data" name="data">
+                        <small class="text-muted">Opcional - para análise em data específica</small>
+                    </div>
+
+                    <!-- Dia da Semana (Opcional) -->
+                    <div class="col-md-6">
+                        <label for="dia_semana" class="form-label fw-bold">Dia da Semana</label>
+                        <select class="form-select" id="dia_semana" name="dia_semana">
+                            <option value="">Selecione...</option>
+                            {% for dia in dias_semana %}
+                            <option value="{{ dia }}">{{ dia }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Opcional - preencha se não escolheu data</small>
+                    </div>
+
+                    <!-- Hora (Opcional) -->
+                    <div class="col-md-12">
+                        <label for="hora" class="form-label fw-bold">
+                            Hora: <span id="horaValue">12</span>h
+                        </label>
+                        <input type="range" class="form-range" id="hora" name="hora" 
+                               min="0" max="23" value="12" step="1">
+                        <small class="text-muted">Opcional - arraste para selecionar horário (0-23h)</small>
+                    </div>
+                </div>
+
+                <!-- Botão de Envio -->
+                <div class="text-center mt-4">
+                    <button type="submit" class="btn btn-primary btn-lg px-5">
+                        <i class="bi bi-search"></i> Analisar Risco de Crimes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loadingSpinner" class="text-center my-4" style="display: none;">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Carregando...</span>
+        </div>
+        <p class="mt-2 text-muted">Analisando dados com Machine Learning...</p>
+    </div>
+
+    <!-- Área de Resultados -->
+    <div id="resultsArea" style="display: none;">
+        <!-- Informações dos Filtros Aplicados -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-check-circle"></i> Filtros Aplicados
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="filtrosAplicados" class="row"></div>
+            </div>
+        </div>
+
+        <!-- Tabela de Resultados -->
+        <div class="card shadow mb-4">
+            <div class="card-header bg-warning">
+                <h5 class="mb-0">
+                    <i class="bi bi-table"></i> Ranking de Crimes por Probabilidade
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover" id="resultsTable">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>#</th>
+                                <th>Tipo de Crime</th>
+                                <th>Nível de Risco</th>
+                                <th>Probabilidade</th>
+                                <th>Quantidade Estimada</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultsTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gráficos -->
+        <div class="row">
+            <!-- Gráfico de Barras -->
+            <div class="col-md-6 mb-4">
+                <div class="card shadow">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-bar-chart"></i> Probabilidade por Crime
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="chartProbabilidade"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráfico de Pizza -->
+            <div class="col-md-6 mb-4">
+                <div class="card shadow">
+                    <div class="card-header bg-danger text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-pie-chart"></i> Distribuição de Risco
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="chartRisco"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Seção Sobre -->
+    <div id="sobre" class="card shadow mt-5">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-info-circle"></i> Sobre o Sistema
+            </h5>
+        </div>
+        <div class="card-body">
+            <h6 class="fw-bold">Delegacia 5.0 - Sistema Inteligente de Predição de Crimes</h6>
+            <p>
+                Este sistema utiliza técnicas avançadas de <strong>Machine Learning</strong> para prever 
+                o risco e a probabilidade de ocorrência de crimes em Pernambuco, com base em dados históricos 
+                das cidades de <strong>Recife, Olinda e Jaboatão dos Guararapes</strong>.
+            </p>
+            <h6 class="fw-bold mt-3">Modelos Utilizados:</h6>
+            <ul>
+                <li><strong>Classificação:</strong> Random Forest Classifier (melhor F1-Score)</li>
+                <li><strong>Regressão:</strong> Random Forest Regressor (melhor R²)</li>
+            </ul>
+            <h6 class="fw-bold mt-3">Funcionalidades:</h6>
+            <ul>
+                <li>Filtros por cidade, bairro, tipo de crime, data/dia da semana e horário</li>
+                <li>Predição de nível de risco (Baixo, Médio, Alto)</li>
+                <li>Cálculo de probabilidades para cada tipo de crime</li>
+                <li>Visualizações interativas com gráficos</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/prediction.js') }}"></script>
+{% endblock %}

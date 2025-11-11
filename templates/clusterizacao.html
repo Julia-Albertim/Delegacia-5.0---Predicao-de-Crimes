@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Delegacia 5.0 - Mapa de Proximidade Criminológica{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-5">
+    <!-- Header -->
+    <div class="text-center mb-5">
+        <h1 class="display-4 fw-bold text-primary">
+            <i class="bi bi-map"></i>
+            Mapa de Proximidade Criminológica
+        </h1>
+        <p class="lead text-muted">Análise de Bairros com Padrões de Criminalidade Semelhantes</p>
+    </div>
+
+    <!-- Informações sobre a Metodologia -->
+    <div class="card shadow-lg mb-4 border-info">
+        <div class="card-header bg-info text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-lightbulb"></i> Sobre a Análise
+            </h5>
+        </div>
+        <div class="card-body">
+            <p>
+                Este mapa foi gerado utilizando <strong>Deep Learning</strong> para criar <strong>embeddings</strong> 
+                (representações vetoriais) de cada bairro com base em seus padrões de criminalidade. Em seguida, 
+                o algoritmo <strong>K-Means</strong> foi aplicado para agrupar bairros com características criminológicas semelhantes.
+            </p>
+            <p class="mb-0">
+                Bairros no mesmo cluster compartilham padrões similares de tipos de crime, permitindo 
+                comparações e aplicação de estratégias de segurança pública baseadas em perfis de risco.
+            </p>
+        </div>
+    </div>
+
+    <!-- Visualização dos Clusters -->
+    <div class="row mb-4">
+        <!-- Gráfico PCA -->
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-scatter"></i> Visualização dos Clusters (PCA)
+                    </h5>
+                </div>
+                <div class="card-body text-center">
+                    <img src="{{ url_for('static', filename='images/cluster_map_pca.png') }}" 
+                         alt="Mapa de Proximidade Criminológica" class="img-fluid" style="max-width: 100%; height: auto;">
+                    <small class="text-muted d-block mt-2">
+                        Redução de dimensionalidade usando PCA para visualização em 2D
+                    </small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resumo dos Clusters -->
+        <div class="col-lg-4 mb-4">
+            <div class="card shadow">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-pie-chart"></i> Distribuição dos Clusters
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div id="clusterSummary"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela de Bairros por Cluster -->
+    <div class="card shadow mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-table"></i> Bairros por Cluster
+            </h5>
+        </div>
+        <div class="card-body">
+            <ul class="nav nav-tabs" id="clusterTabs" role="tablist">
+                {% for cluster_id in range(num_clusters) %}
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link {% if cluster_id == 0 %}active{% endif %}" 
+                            id="cluster-{{ cluster_id }}-tab" 
+                            data-bs-toggle="tab" 
+                            data-bs-target="#cluster-{{ cluster_id }}-content" 
+                            type="button" role="tab">
+                        Cluster {{ cluster_id }} 
+                        <span class="badge bg-secondary">{{ cluster_counts[cluster_id] }}</span>
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="tab-content mt-3" id="clusterTabContent">
+                {% for cluster_id in range(num_clusters) %}
+                <div class="tab-pane fade {% if cluster_id == 0 %}show active{% endif %}" 
+                     id="cluster-{{ cluster_id }}-content" role="tabpanel">
+                    <div class="row">
+                        <!-- Lista de Bairros -->
+                        <div class="col-md-6">
+                            <h6 class="fw-bold mb-3">Bairros no Cluster {{ cluster_id }}:</h6>
+                            <div class="list-group">
+                                {% for bairro in clusters_data[cluster_id] %}
+                                <a href="#" class="list-group-item list-group-item-action">
+                                    <i class="bi bi-geo-alt"></i> {{ bairro }}
+                                </a>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <!-- Perfil de Crime -->
+                        <div class="col-md-6">
+                            <h6 class="fw-bold mb-3">Perfil de Crime do Cluster {{ cluster_id }}:</h6>
+                            <div class="progress-group">
+                                {% for crime, percentage in crime_profiles[cluster_id].items() %}
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <small class="fw-bold">{{ crime }}</small>
+                                        <small class="text-muted">{{ "%.1f"|format(percentage * 100) }}%</small>
+                                    </div>
+                                    <div class="progress" style="height: 20px;">
+                                        <div class="progress-bar" role="progressbar" 
+                                             style="width: {{ percentage * 100 }}%;" 
+                                             aria-valuenow="{{ percentage * 100 }}" 
+                                             aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Gráfico do Método do Cotovelo -->
+    <div class="card shadow mb-4">
+        <div class="card-header bg-warning text-dark">
+            <h5 class="mb-0">
+                <i class="bi bi-graph-up"></i> Método do Cotovelo (Elbow Method)
+            </h5>
+        </div>
+        <div class="card-body text-center">
+            <img src="{{ url_for('static', filename='images/elbow_method.png') }}" 
+                 alt="Método do Cotovelo" class="img-fluid" style="max-width: 100%; height: auto;">
+            <small class="text-muted d-block mt-2">
+                Análise para determinação do número ideal de clusters
+            </small>
+        </div>
+    </div>
+
+    <!-- Exemplos de Proximidade -->
+    <div class="card shadow mb-4 border-success">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-link"></i> Exemplos de Proximidade Criminológica
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% for example in proximity_examples %}
+                <div class="col-md-4 mb-3">
+                    <div class="alert alert-info" role="alert">
+                        <h6 class="alert-heading fw-bold">
+                            <i class="bi bi-geo-alt-fill"></i> {{ example.bairro }}
+                        </h6>
+                        <p class="mb-1">
+                            <strong>Cluster:</strong> {{ example.cluster }}
+                        </p>
+                        <p class="mb-0">
+                            <strong>Bairros Similares:</strong><br>
+                            {% for similar in example.similares %}
+                            <span class="badge bg-secondary">{{ similar }}</span>
+                            {% endfor %}
+                        </p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Seção de Documentação -->
+    <div class="card shadow border-secondary">
+        <div class="card-header bg-secondary text-white">
+            <h5 class="mb-0">
+                <i class="bi bi-file-text"></i> Documentação Técnica
+            </h5>
+        </div>
+        <div class="card-body">
+            <h6 class="fw-bold">Metodologia:</h6>
+            <ol>
+                <li><strong>Deep Embeddings:</strong> Cada bairro foi codificado em um vetor de 10 dimensões usando uma rede neural com camada de Embedding.</li>
+                <li><strong>K-Means Clustering:</strong> Os vetores de bairro foram agrupados em {{ num_clusters }} clusters usando K-Means.</li>
+                <li><strong>Análise de Perfil:</strong> Para cada cluster, foi calculada a distribuição de tipos de crime.</li>
+            </ol>
+            
+            <h6 class="fw-bold mt-3">Dados Utilizados:</h6>
+            <ul>
+                <li><strong>Total de Registros:</strong> {{ total_registros }}</li>
+                <li><strong>Total de Bairros:</strong> {{ total_bairros }}</li>
+                <li><strong>Total de Tipos de Crime:</strong> {{ total_tipos_crime }}</li>
+            </ul>
+
+            <h6 class="fw-bold mt-3">Como Usar os Resultados:</h6>
+            <p>
+                Os resultados podem ser utilizados para:
+            </p>
+            <ul>
+                <li>Comparar estratégias de segurança entre bairros do mesmo cluster.</li>
+                <li>Identificar bairros com perfis criminológicos similares para análise comparativa.</li>
+                <li>Otimizar a alocação de recursos de segurança pública.</li>
+                <li>Prever tendências de crime em bairros com padrões similares.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .progress-group {
+        padding: 10px;
+        background-color: #f8f9fa;
+        border-radius: 5px;
+    }
+    
+    .list-group-item {
+        border-left: 4px solid #0d6efd;
+    }
+    
+    .list-group-item:hover {
+        background-color: #e7f1ff;
+    }
+    
+    .nav-tabs .nav-link.active {
+        border-bottom: 3px solid #0d6efd;
+    }
+</style>
+{% endblock %}
